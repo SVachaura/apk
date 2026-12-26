@@ -10,12 +10,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: |
-          unzip -o apk-maker.zip
-          if [ -f icon.png ]; then
-            sudo apt-get update
-            sudo apt-get install -y imagemagick
-            convert icon.png -resize '512x512!' PNG32:app/src/main/res/drawable/icon.png
-          fi
-          gradle :app:assembleDebug
+          {
+            set -e
+            unzip -o apk-maker.zip
+            if [ -f icon.png ]; then
+              sudo apt-get update
+              sudo apt-get install -y imagemagick
+              convert icon.png -resize '512x512!' PNG32:app/src/main/res/drawable/icon.png
+            fi
+            gradle :app:assembleDebug
+          } > log.txt 2>&1 || {
+            msg=$(grep -iE -A3 'error|went wrong|cannot|not found' log.txt | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$msg"
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with: { name: apk-maker, path: app/build/outputs/apk/debug/app-debug.apk }
